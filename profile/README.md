@@ -38,6 +38,7 @@ A suite of VST3 audio plug-ins with rack-style panels, worn hardware and handwri
 |---|---|---|---|
 | <img src="https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/reel-tease.png" width="360" alt="Reel Tease"> | [Reel Tease](https://github.com/sweetspot-tools/reel-tease) | Arranges audio tracks across cassette sides, prepares their levels for a measured tape chain, plays them to your audio interface and calibrates the interface, deck and cassette path (design and planning) | AGPL-3.0 |
 | <img src="https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/sashimi.png" width="120" alt="Sashimi"> | [Sashimi](https://github.com/sweetspot-tools/sashimi) | Linux-first tab and score editor for writing, reading, arranging and playing notation and tablature (early discovery) | AGPL-3.0 |
+|  | [Sweetspot Center](https://github.com/sweetspot-tools/sweetspot-center) | Installs and updates the Sweetspot Tools products from their GitHub releases, with news and the website, and updates itself (early development) | AGPL-3.0 |
 
 ## Get involved
 
