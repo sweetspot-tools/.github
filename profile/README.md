@@ -5,7 +5,7 @@ controllers for outboard gear.
 
 > **Work in progress.** The plug-ins and the tools are under active development. The Fairy Tapes and Reel Tease images
 > below are rendered from the HTML previews of the panels, not from the finished software; the Swingers image is rendered
-> from the plug-in itself, and Sashimi is shown by its icon, since it has no interface yet.
+> from the plug-in itself, and the Sashimi one is a screenshot of the app.
 
 Created and maintained by [@swolley](https://github.com/swolley).
 
@@ -41,7 +41,7 @@ A suite of VST3 audio plug-ins with rack-style panels, worn hardware and handwri
 |  | Repository | What it is | License |
 |---|---|---|---|
 | <img src="https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/reel-tease.png" width="360" alt="Reel Tease"> | [Reel Tease](https://github.com/sweetspot-tools/reel-tease) | Arranges audio tracks across cassette sides, prepares their levels for a measured tape chain, plays them to your audio interface and calibrates the interface, deck and cassette path (design and planning) | AGPL-3.0 |
-| <img src="https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/sashimi.png" width="120" alt="Sashimi"> | [Sashimi](https://github.com/sweetspot-tools/sashimi) | Linux-first tab and score editor for writing, reading, arranging and playing notation and tablature (early discovery) | AGPL-3.0 |
+| <img src="https://raw.githubusercontent.com/sweetspot-tools/.github/main/profile/images/sashimi.png" width="360" alt="Sashimi"> | [Sashimi](https://github.com/sweetspot-tools/sashimi) | Linux-first tab and score editor for writing, reading, arranging and playing notation and tablature (early discovery) | AGPL-3.0 |
 
 ## Get involved
 
