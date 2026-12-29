@@ -1,0 +1,167 @@
+# Reusable workflow for the repositories of this organization. It checks the
+# version and its changelog notes on every run. After a push to the default
+# branch, a version that has no tag yet is tagged and released.
+#
+# In a repository, .github/workflows/release.yml, with its own default branch:
+#
+#   name: Release
+#   on:
+#     pull_request:
+#     push:
+#       branches: [master]
+#   jobs:
+#     release:
+#       permissions:
+#         contents: write
+#       uses: sweetspot-tools/.github/.github/workflows/release.yml@main
+#       with:
+#         version-file: CMakeLists.txt
+#
+# Tests stay in the repository: list their job under `needs` of the release job.
+#
+# A tag made here does not start workflows that listen for tags. To build after
+# it, set `github-release: false` and add a job that needs this one, with
+# `if: needs.release.outputs.created == 'true'` and the `tag` output.
+#
+# Repositories that ship built files do that, then pass the same `tag` and their
+# artifact to sweetspot-tools/sweetspot-center/.github/workflows/release.yml.
+# That workflow creates the GitHub release and tells the center about it.
+name: Release (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      version-file:
+        description: File holding the version. Any .json or .toml manifest, or CMakeLists.txt
+        required: true
+        type: string
+      changelog:
+        description: Changelog with one heading per version
+        default: CHANGELOG.md
+        type: string
+      github-release:
+        description: Create the GitHub release too. When false only the tag is created
+        default: true
+        type: boolean
+    outputs:
+      version:
+        description: Version read from the file, without the v
+        value: ${{ jobs.check.outputs.version }}
+      tag:
+        description: Tag of that version, e.g. v1.2.0
+        value: v${{ jobs.check.outputs.version }}
+      created:
+        description: "'true' when this run created the tag"
+        value: ${{ jobs.tag.outputs.created }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version and its notes
+        id: version
+        env:
+          VERSION_FILE: ${{ inputs.version-file }}
+          CHANGELOG: ${{ inputs.changelog }}
+        shell: python3 -I {0}
+        run: |
+          import json, os, re, sys, tomllib
+          from pathlib import Path
+
+          def fail(message):
+              sys.exit(f"::error::{message}")
+
+          def read(name):
+              try:
+                  return Path(name).read_text(encoding="utf-8")
+              except OSError as error:
+                  fail(f"cannot read {name}: {error.strerror}")
+
+          def find_version(name):
+              text = read(name)
+              if name.endswith("CMakeLists.txt"):
+                  match = re.search(r"^\s*project\s*\([^)]*?\bVERSION\s+([\w.]+)", text, re.M | re.I)
+                  return match and match[1]
+              if name.endswith(".json"):
+                  return json.loads(text).get("version")
+              if name.endswith(".toml"):
+                  data = tomllib.loads(text)
+                  for path in ("version", "project.version", "package.version",
+                               "workspace.package.version", "tool.poetry.version"):
+                      node = data
+                      for key in path.split("."):
+                          node = node.get(key) if isinstance(node, dict) else None
+                      if isinstance(node, str):
+                          return node
+                  return None
+              fail(f"{name}: unsupported file type")
+
+          def find_notes(text, version):
+              # "## 1.2.0", "## [1.2.0] - 2026-01-31" and "### [1.2.0](url) (date)"
+              heading = re.compile(r"^#{1,3}\s+\[?(?:v?(\d+\.\d+\.\d+[\w.+-]*)|unreleased\b).*$", re.M | re.I)
+              found = list(heading.finditer(text))
+              for index, match in enumerate(found):
+                  if match[1] == version:
+                      end = found[index + 1].start() if index + 1 < len(found) else len(text)
+                      body = re.sub(r"^\[[^\]]+\]:\s+\S+\s*$", "", text[match.end():end], flags=re.M)
+                      return body.strip()
+              return ""
+
+          source = os.environ["VERSION_FILE"]
+          version = (find_version(source) or "").removeprefix("v")
+          if not re.fullmatch(r"(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}", version):
+              fail(f"{source}: version {version!r} is not MAJOR.MINOR.PATCH")
+          notes = find_notes(read(os.environ["CHANGELOG"]), version)
+          if not notes:
+              fail(f"{os.environ['CHANGELOG']}: no notes for version {version}")
+
+          Path(os.environ["RUNNER_TEMP"], "notes.md").write_text(notes + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\n")
+          print(f"{version}\n\n{notes}")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+          retention-days: 1
+
+  tag:
+    needs: check
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.repository }}
+    outputs:
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      - name: Tag and release a new version
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.check.outputs.version }}
+          WITH_RELEASE: ${{ inputs.github-release }}
+        run: |
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")
+          if [ -n "$existing" ]; then
+            echo "$TAG already exists, nothing to release"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$WITH_RELEASE" = true ]; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          fi
+          echo "created=true" >> "$GITHUB_OUTPUT"
